@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stand Up If… | Taiwan × Japan</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#e1f5ee;color:#17324a;font-family:"Comic Sans MS",system-ui,sans-serif}main{width:min(1100px,94vw);margin:3vh auto;text-align:center}header{display:flex;justify-content:space-between;gap:1rem;align-items:center;font-weight:800;color:#275c58}h1{font-size:clamp(2.4rem,6vw,5rem);margin:.12em 0}p{margin:.25em 0}.card{background:#fffaf0;border:3px solid #17324a;border-radius:32px;box-shadow:0 8px 0 #17324a;padding:clamp(14px,3vw,34px);min-height:260px;display:grid;place-content:center;gap:.35rem}.icon{font-size:clamp(3rem,10vw,7rem);line-height:1.05}.prompt{font-size:clamp(1.8rem,5vw,4rem);font-weight:900;line-height:1.15}.translations{font-size:clamp(1rem,2vw,1.5rem);font-weight:700;color:#415569}nav{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin-top:24px}button{font:inherit;font-weight:800;min-height:60px;padding:0 22px;border:2px solid #17324a;border-radius:16px;background:white;color:inherit;cursor:pointer}button:last-child{background:#ffda72}button:disabled{opacity:.45;cursor:default}button:focus-visible{outline:4px solid #1857b0;outline-offset:3px}.tip{font-weight:700;margin-top:14px}.rules{margin-bottom:14px;font-weight:700}
+</style>
+</head>
+<body>
+<main>
+<header><span>TAIWAN × JAPAN</span><span id="round"></span></header>
+<h1>Stand Up If…</h1>
+<p class="rules">Yes? Stand up or raise your hand! &nbsp; • &nbsp; No? Stay seated.</p>
+<section class="card" aria-live="polite" aria-atomic="true">
+<div class="icon" id="icon" aria-hidden="true"></div>
+<div class="prompt" id="prompt"></div>
+<div class="translations" lang="zh-Hant" id="zh"></div>
+<div class="translations" lang="ja" id="ja"></div>
+</section>
+<nav aria-label="Game controls"><button id="back">← Back</button><button id="listen">🔊 Listen</button><button id="next">Next →</button></nav>
+<p class="tip" id="tip"></p>
+</main>
+<script>
+const rounds = [
+  ['👋','Ready to play?','準備好了嗎？','準備はいい？'],
+  ['🍓','Stand up if you like strawberries!','喜歡草莓的人，請站起來！','いちごが好きな人は立ってね！'],
+  ['🎨','Stand up if you like to draw!','喜歡畫畫的人，請站起來！','絵を描くのが好きな人は立ってね！'],
+  ['🚲','Stand up if you can ride a bike!','會騎腳踏車的人，請站起來！','自転車に乗れる人は立ってね！'],
+  ['💃','Stand up if you like to dance!','喜歡跳舞的人，請站起來！','ダンスが好きな人は立ってね！'],
+  ['🧦','Stand up if you are wearing white socks!','穿白襪子的人，請站起來！','白いくつ下をはいている人は立ってね！'],
+  ['🏊','Stand up if you can swim!','會游泳的人，請站起來！','泳げる人は立ってね！'],
+  ['🍙','Stand up if you like rice balls!','喜歡飯糰的人，請站起來！','おにぎりが好きな人は立ってね！'],
+  ['🎤','Stand up if you like to sing!','喜歡唱歌的人，請站起來！','歌うのが好きな人は立ってね！'],
+  ['🧩','Stand up if you like puzzles!','喜歡拼圖的人，請站起來！','パズルが好きな人は立ってね！'],
+  ['👏','Stand up if you can clap three times!','會拍三下手的人，請站起來！','手を３回たたける人は立ってね！'],
+  ['🌟','Wave and say, “Bye, friends!”','揮揮手，跟朋友說再見！','手を振って「バイバイ」と言おう！']
+];
+const el = id => document.getElementById(id);
+let current = 0;
+const canSpeak = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
+function show() {
+  if (canSpeak) speechSynthesis.cancel();
+  const last = current === rounds.length - 1;
+  ['icon','prompt','zh','ja'].forEach((id, index) => el(id).textContent = rounds[current][index]);
+  el('round').textContent = current === 0 ? 'LET’S PLAY' : last ? 'GREAT JOB!' : 'ROUND ' + current + ' / ' + (rounds.length - 2);
+  el('back').disabled = current === 0;
+  el('listen').disabled = !canSpeak;
+  el('next').textContent = current === 0 ? 'Start →' : last ? 'Play Again ↻' : 'Next →';
+  el('tip').textContent = current === 0 ? 'Listen, look, and move!' : last ? '' : 'Look at your friends. If you match, say “Me too!” Then sit down.';
+}
+el('next').onclick = () => { current = (current + 1) % rounds.length; show(); };
+el('back').onclick = () => { current--; show(); };
+el('listen').onclick = () => {
+  speechSynthesis.cancel();
+  const voiceLine = new SpeechSynthesisUtterance(rounds[current][1]);
+  voiceLine.lang = 'en-US';
+  voiceLine.rate = 0.75;
+  speechSynthesis.speak(voiceLine);
+};
+show();
+</script>
+</body>
+</html>
