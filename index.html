@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stand Up &amp; Grab!</title>
+<meta name="claude:search" content="A two-mode classroom English game for a smart board. In Stand Up If, students stand when a big picture prompt is true for them; in Grab Race, the whole class races to grab the real classroom object the game names after a 3-2-1 countdown. It has read-aloud voice, a listening-only mode, trick freeze cards, a scoreboard of individual players and editable word lists. Bright yellow game-show style.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: loud, friendly game show for 11-12 year olds on a smart board
+   IDEA: a classroom quiz-show stage with a big flip card
+   PICTURE: the giant card itself (emoji + words), filling the stage
+   COLOUR and TYPE: sunny yellow ground, navy ink, teal support, coral accent; Baloo 2
+   LAYOUT: slim top bar with mode tabs, huge centred card, big buttons under it */
+:root{color-scheme:light dark;--bg:light-dark(#ffd23f,#14203a);--ink:light-dark(#1b2a4a,#fff4d6);--card:light-dark(#fffaf0,#1f2f52);--teal:light-dark(#137a7a,#4fd1c5);--coral:light-dark(#e0484e,#ff7a7f);--soft:light-dark(#fff0b8,#22355c);--line:light-dark(#1b2a4a,#0b1426)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.4 'Baloo 2',system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:3px solid var(--line);border-radius:18px;background:var(--card);padding:10px 22px;min-height:52px;font-weight:700;box-shadow:0 5px 0 var(--line);transition:transform .08s}
+button:active{transform:translateY(4px);box-shadow:0 1px 0 var(--line)}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:4px solid var(--teal);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:14px max(3vw,14px)}
+.top h1{margin:0 auto 0 0;font-size:clamp(26px,3.4vw,40px);line-height:1;font-weight:800}
+.tabs{display:flex;gap:10px;flex-wrap:wrap}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.ghost{background:transparent;box-shadow:none;border-width:2px;min-height:44px;padding:6px 16px}
+</style>
+<header class="top">
+  <h1>Stand Up &amp; Grab!</h1>
+  <div class="tabs" role="tablist">
+    <button id="tabStand" aria-pressed="true">Stand Up If</button>
+    <button id="tabGrab" aria-pressed="false">Grab Race</button>
+  </div>
+  <button class="ghost" id="editBtn">Edit words</button>
+  <button class="ghost" id="fullBtn">Full screen</button>
+</header>
+
+<style>
+main{padding:0 max(3vw,14px) 28px}
+.stage{background:var(--card);border:4px solid var(--line);border-radius:36px;box-shadow:0 12px 0 var(--line);min-height:min(66vh,640px);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:clamp(18px,3vw,40px);position:relative;overflow:hidden}
+.lead{font-size:clamp(28px,4vw,56px);font-weight:800;color:var(--coral);margin:0;line-height:1.05}
+.big{font-size:clamp(110px,20vw,240px);line-height:1;margin:8px 0}
+.phrase{font-size:clamp(36px,6vw,84px);font-weight:800;line-height:1.05;margin:0;text-wrap:balance}
+.hint{font-size:clamp(18px,2vw,26px);color:var(--teal);margin:14px 0 0;font-weight:700}
+.count{position:absolute;top:16px;left:22px;font-weight:700;color:var(--teal)}
+.bar{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-top:28px}
+.bar button{font-size:clamp(18px,1.8vw,24px)}
+.go{background:var(--teal);color:#fff}
+.hot{background:var(--coral);color:#fff}
+.pop{animation:pop .35s ease-out}
+@keyframes pop{from{transform:scale(.8);opacity:0}to{transform:scale(1);opacity:1}}
+.sit .phrase{color:var(--coral)}
+label.tog{display:inline-flex;align-items:center;gap:8px;font-weight:700;min-height:44px}
+label.tog input{width:26px;height:26px}
+</style>
+<main>
+<section id="standView">
+  <div class="stage" id="standCard" aria-live="polite">
+    <span class="count" id="standCount"></span>
+    <p class="lead">Stand up if…</p>
+    <div class="big" id="standEmoji"></div>
+    <p class="phrase" id="standText"></p>
+    <p class="hint" id="standHint">Yes? Stand up and say “Me!”</p>
+  </div>
+  <div class="bar">
+    <button id="prevBtn">Back</button>
+    <button id="sayStand">Read aloud</button>
+    <button class="hot" id="sitBtn">Sit down!</button>
+    <button class="go" id="nextBtn">Next</button>
+    <label class="tog"><input type="checkbox" id="shuffle" checked> Shuffle</label>
+    <label class="tog"><input type="checkbox" id="autoSay" checked> Auto voice</label>
+  </div>
+</section>
+
+<style>
+.players{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-bottom:16px}
+.pl{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:56px;padding:6px 14px;border-radius:18px;font-size:clamp(18px,1.8vw,24px)}
+.pl b{font-size:1.4em;line-height:1;color:var(--teal)}
+.pl[aria-pressed=true]{background:var(--teal);color:#fff}.pl[aria-pressed=true] b{color:#fff}
+.pl.lead1{border-color:var(--coral)}
+.pl.lead1 span::after{content:" ★";color:var(--coral)}
+.pl[aria-pressed=true].lead1 span::after{color:#fff}
+.num{font-size:clamp(160px,28vw,320px);font-weight:800;line-height:1;color:var(--teal)}
+.freeze .phrase,.freeze .lead{color:var(--teal)}
+.winrow{display:none;gap:12px;flex-wrap:wrap;justify-content:center}
+.winrow.on{display:flex}
+.vsline{font-size:clamp(20px,2.4vw,30px);font-weight:800;text-align:center;margin:0 0 12px}
+</style>
+<section id="grabView" hidden>
+  <div class="players" id="players" aria-label="Players: tap the winner name"></div>
+  <p class="vsline" id="vsLine"></p>
+  <div class="stage" id="grabCard" aria-live="polite">
+    <span class="count" id="grabRound">Round 1</span>
+    <p class="lead" id="grabLead">Hands on your head!</p>
+    <div class="big" id="grabEmoji">🙌</div>
+    <p class="phrase" id="grabText">Ready?</p>
+    <p class="hint" id="grabHint">Put the objects in the middle. Everyone, hands on your head!</p>
+  </div>
+  <div class="bar">
+    <button class="go" id="startGrab">Start round</button>
+    <button id="sayGrab">Say it again</button>
+    <button id="reveal" hidden>Show picture</button>
+  </div>
+  <div class="bar winrow" id="winRow"></div>
+  <div class="bar">
+    <label class="tog"><input type="checkbox" id="listen"> Listening only (voice, no picture)</label>
+    <label class="tog"><input type="checkbox" id="trick" checked> Trick “Don't grab!” cards</label>
+    <button class="ghost" id="resetScore">Reset scores</button>
+  </div>
+</section>
+</main>
+
+<style>
+.dlg{position:fixed;inset:0;background:rgba(10,18,36,.55);display:flex;align-items:center;justify-content:center;padding:16px;z-index:10}
+.dlg[hidden]{display:none}
+.box{background:var(--card);border:4px solid var(--line);border-radius:28px;max-width:960px;width:100%;max-height:92vh;overflow:auto;padding:22px}
+.box h2{margin:0 0 4px;font-size:32px;line-height:1.05}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin:14px 0}
+.cols label{font-weight:700;display:block;margin-bottom:6px}
+textarea{width:100%;min-height:300px;border:3px solid var(--line);border-radius:16px;padding:10px;background:var(--soft);font-size:16px;line-height:1.5}
+.small{font-size:15px;opacity:.85;margin:0}
+</style>
+<div class="dlg" id="dlg" hidden>
+  <div class="box" role="dialog" aria-modal="true" aria-labelledby="dlgT">
+    <h2 id="dlgT">Edit words</h2>
+    <p class="small">One per line: picture | words. The picture is optional (you can leave it out, e.g. “| eraser”).</p>
+    <div class="cols">
+      <div><label for="taStand">Stand Up If… prompts</label><textarea id="taStand"></textarea></div>
+      <div><label for="taGrab">Grab Race objects</label><textarea id="taGrab"></textarea></div>
+      <div><label for="taPlay">Grab Race players (one name per line)</label><textarea id="taPlay"></textarea></div>
+    </div>
+    <div class="bar" style="margin-top:6px">
+      <button id="defBtn">Back to starting lists</button>
+      <button id="cancelBtn">Cancel</button>
+      <button class="go" id="saveBtn">Save</button>
+    </div>
+  </div>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const DEF_STAND=`🍜 | you like ramen
+🧋 | you like bubble tea
+🐶 | you have a dog
+🐱 | you have a cat
+📺 | you like anime
+🏀 | you play basketball
+⚽ | you play soccer
+🎮 | you play video games
+🍦 | you like ice cream
+🎤 | you can sing
+🏊 | you can swim
+🚲 | you can ride a bike
+🌶️ | you like spicy food
+🍳 | you ate breakfast today
+👟 | you are wearing white shoes
+🎂 | your birthday is in December
+😴 | you are sleepy
+👧 | you have a sister
+👦 | you have a brother
+🎄 | you like Christmas`;
+const DEF_GRAB=`✏️ | pencil
+🖊️ | pen
+| eraser
+📏 | ruler
+📐 | triangle ruler
+✂️ | scissors
+📕 | book
+📓 | notebook
+🎒 | bag
+🖍️ | crayon
+🖍️ | marker
+| glue stick
+| pencil case
+| sharpener
+📎 | paper clip
+📄 | paper
+📁 | folder
+🧮 | calculator`;
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const parse=t=>t.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const i=l.indexOf('|');return i<0?{e:'',w:l}:{e:l.slice(0,i).trim(),w:l.slice(i+1).trim()}}).filter(x=>x.w);
+let standSrc=store.get('sug-stand')||DEF_STAND, grabSrc=store.get('sug-grab')||DEF_GRAB;
+let stand=parse(standSrc), grab=parse(grabSrc);
+
+/* voice */
+let voice=null;
+const pickVoice=()=>{try{const v=speechSynthesis.getVoices();voice=v.find(x=>/en-US/i.test(x.lang)&&/Samantha|Google|Female/i.test(x.name))||v.find(x=>/^en/i.test(x.lang))||null}catch(e){}};
+try{pickVoice();speechSynthesis.onvoiceschanged=pickVoice}catch(e){}
+const say=t=>{try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='en-US';u.rate=.85;if(voice)u.voice=voice;speechSynthesis.speak(u)}catch(e){}};
+const pop=el=>{el.classList.remove('pop');void el.offsetWidth;el.classList.add('pop')};
+
+/* tabs */
+const show=m=>{$('standView').hidden=m!=='stand';$('grabView').hidden=m!=='grab';$('tabStand').setAttribute('aria-pressed',m==='stand');$('tabGrab').setAttribute('aria-pressed',m==='grab');store.set('sug-mode',m)};
+$('tabStand').onclick=()=>show('stand');$('tabGrab').onclick=()=>show('grab');
+show(store.get('sug-mode')==='grab'?'grab':'stand');
+
+/* stand up if */
+let order=[],pos=0;
+const build=()=>{order=stand.map((_,i)=>i);if($('shuffle').checked)for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]]}pos=0};
+const drawStand=(speak)=>{const c=$('standCard');c.classList.remove('sit');if(!stand.length){$('standEmoji').textContent='📝';$('standText').textContent='Add some prompts in Edit words';$('standCount').textContent='';return}
+  const it=stand[order[pos]];$('standEmoji').textContent=it.e;$('standText').textContent=it.w+'!';$('standHint').textContent='Yes? Stand up and say “Me!”';
+  $('standCount').textContent=(pos+1)+' / '+order.length;pop(c);if(speak&&$('autoSay').checked)say('Stand up if '+it.w+'!')};
+$('nextBtn').onclick=()=>{if(pos>=order.length-1){build()}else pos++;drawStand(true)};
+$('prevBtn').onclick=()=>{if(pos>0)pos--;drawStand(true)};
+$('sayStand').onclick=()=>{const it=stand[order[pos]];if(it)say('Stand up if '+it.w+'!')};
+$('sitBtn').onclick=()=>{const c=$('standCard');c.classList.add('sit');$('standEmoji').textContent='🪑';$('standText').textContent='Sit down, please!';$('standHint').textContent='Ready for the next one?';pop(c);say('Sit down, please!')};
+$('shuffle').onchange=()=>{build();drawStand(false)};
+build();drawStand(false);
+
+/* grab race */
+const DEF_PLAYERS=`Rex
+Tom
+Teddy
+Steve
+Sue
+Denna
+Petty
+May
+Cherry`;
+let playSrc=store.get('sug-players')||DEF_PLAYERS;
+let names=playSrc.split('\n').map(x=>x.trim()).filter(Boolean);
+let pts={},round=1,timer=null,current=null,last=-1,phase='idle',hit=[];
+try{const sv=JSON.parse(store.get('sug-scores')||'null');if(sv){pts=sv.pts||{};round=sv.round||1}}catch(e){}
+const saveScores=()=>store.set('sug-scores',JSON.stringify({pts,round}));
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LINE={idle:'Everyone plays! Hands on your head, then press “Start round”.',award:'Who grabbed it first? Tap their name for +1.',trick:'Tap everyone who grabbed (−1 each), then press “Done”.',count:'Wait for the word…'};
+const drawPlayers=()=>{const top=Math.max(0,...names.map(n=>pts[n]||0));
+  $('players').innerHTML=names.map((n,i)=>`<button class="pl${top>0&&(pts[n]||0)===top?' lead1':''}" data-i="${i}" aria-pressed="${hit.includes(n)}"><span>${esc(n)}</span><b>${pts[n]||0}</b></button>`).join('');
+  $('vsLine').textContent=LINE[phase];$('grabRound').textContent='Round '+round};
+const setCard=(lead,emoji,text,hint,cls)=>{const c=$('grabCard');c.className='stage'+(cls&&cls!=='num'?' '+cls:'');$('grabLead').textContent=lead;$('grabEmoji').textContent=emoji;$('grabEmoji').className=cls==='num'?'num':'big';$('grabText').textContent=text;$('grabHint').textContent=hint;pop(c)};
+const art=w=>/^[aeiou]/i.test(w)?'an ':'a ';
+const endRound=()=>{phase='idle';hit=[];round++;$('winRow').classList.remove('on');$('reveal').hidden=true;saveScores();drawPlayers()};
+$('players').onclick=e=>{const b=e.target.closest('.pl');if(!b)return;const n=names[+b.dataset.i];
+  if(phase==='award'){pts[n]=(pts[n]||0)+1;setCard('Point!','🎉',n+' +1','Put the object back. Hands on your head!','');say('Point for '+n+'!');endRound()}
+  else if(phase==='trick'&&!hit.includes(n)){hit.push(n);pts[n]=Math.max(0,(pts[n]||0)-1);drawPlayers()}};
+$('startGrab').onclick=()=>{if(phase==='count')return;if(!grab.length){setCard('Oops!','📝','Add objects in Edit words','','');return}
+  hit=[];phase='count';clearTimeout(timer);$('winRow').classList.remove('on');$('reveal').hidden=true;$('startGrab').disabled=true;drawPlayers();
+  setCard('Hands on your head!','🙌','Listen…','Everyone, wait for the word!','');say('Hands on your head!');
+  let n=3;const tick=()=>{if(n>0){setCard('Get ready…',String(n),'','','num');say(String(n));n--;timer=setTimeout(tick,1000)}else go()};
+  timer=setTimeout(tick,1400)};
+const go=()=>{$('startGrab').disabled=false;
+  if($('trick').checked&&Math.random()<.2){current=null;phase='trick';setCard('Don\'t grab!','✋','Freeze!','Anyone who grabbed loses 1 point.','freeze');say('Don\'t grab! Freeze!');
+    $('winRow').innerHTML='<button class="go" id="doneBtn">Done</button>';$('winRow').classList.add('on');drawPlayers();return}
+  let i;do{i=Math.floor(Math.random()*grab.length)}while(grab.length>1&&i===last);last=i;current=grab[i];phase='award';
+  if($('listen').checked){setCard('GRAB!','👂','Listen!','Grab what you hear.','');$('reveal').hidden=false}
+  else setCard('GRAB!',current.e||'⭐',art(current.w)+current.w+'!','Hold it up and say: “This is '+art(current.w)+current.w+'.”','');
+  say('Grab '+art(current.w)+current.w+'!');
+  $('winRow').innerHTML='<button id="noPt">No point</button>';$('winRow').classList.add('on');drawPlayers()};
+$('winRow').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.id==='doneBtn')setCard(hit.length?'Oops!':'Great freezing!',hit.length?'😮':'🧊',hit.length?hit.join(', ')+' −1':'Nobody grabbed!','Hands on your head for the next round!','');
+  else setCard('No point','🤝','Try again!','Hands on your head for the next round!','');
+  endRound()};
+$('reveal').onclick=()=>{if(!current)return;setCard('It was…',current.e||'⭐',art(current.w)+current.w+'!','Say: “This is '+art(current.w)+current.w+'.”','');$('reveal').hidden=true};
+$('sayGrab').onclick=()=>{if(current)say('Grab '+art(current.w)+current.w+'!')};
+$('resetScore').onclick=()=>{pts={};round=1;hit=[];phase='idle';clearTimeout(timer);$('startGrab').disabled=false;$('winRow').classList.remove('on');saveScores();drawPlayers()};
+drawPlayers();
+
+/* edit */
+$('editBtn').onclick=()=>{$('taStand').value=standSrc;$('taGrab').value=grabSrc;$('taPlay').value=playSrc;$('dlg').hidden=false;$('taStand').focus()};
+$('cancelBtn').onclick=()=>{$('dlg').hidden=true};
+$('defBtn').onclick=()=>{$('taStand').value=DEF_STAND;$('taGrab').value=DEF_GRAB;$('taPlay').value=DEF_PLAYERS};
+$('saveBtn').onclick=()=>{standSrc=$('taStand').value;grabSrc=$('taGrab').value;stand=parse(standSrc);grab=parse(grabSrc);store.set('sug-stand',standSrc);store.set('sug-grab',grabSrc);playSrc=$('taPlay').value;names=playSrc.split('\n').map(x=>x.trim()).filter(Boolean);store.set('sug-players',playSrc);drawPlayers();$('dlg').hidden=true;build();drawStand(false)};
+$('dlg').onclick=e=>{if(e.target.id==='dlg')$('dlg').hidden=true};
+
+/* keys + fullscreen */
+document.addEventListener('keydown',e=>{if(!$('dlg').hidden){if(e.key==='Escape')$('dlg').hidden=true;return}if(/INPUT|TEXTAREA/.test(document.activeElement.tagName))return;
+  if(!$('standView').hidden){if(e.key==='ArrowRight'||e.key===' '){e.preventDefault();$('nextBtn').click()}if(e.key==='ArrowLeft')$('prevBtn').click()}
+  else if(e.key===' '||e.key==='Enter'){e.preventDefault();$('startGrab').click()}});
+$('fullBtn').onclick=()=>{try{const d=document.documentElement;(document.fullscreenElement?document.exitFullscreen():(d.requestFullscreen||d.webkitRequestFullscreen).call(d)).catch?.(()=>{})}catch(e){}};
+}
+</script>
+</body>
+</html>
