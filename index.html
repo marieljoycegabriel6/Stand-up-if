@@ -234,7 +234,7 @@ let pts={},round=1,timer=null,current=null,last=-1,phase='idle',hit=[];
 try{const sv=JSON.parse(store.get('sug-scores')||'null');if(sv){pts=sv.pts||{};round=sv.round||1}}catch(e){}
 const saveScores=()=>store.set('sug-scores',JSON.stringify({pts,round}));
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const LINE={idle:'Tap a name for +1, or − to take a point away. Then press “Start round”.',award:'Who grabbed it first? Tap their name for +1.',trick:'Tap everyone who grabbed (−1 each), then press “Done”.',count:'Wait for the word…'};
+const LINE={idle:'Tap a name for +1, or − to take a point away. Then press “Start round”.',award:'Tap EVERY student who grabbed it (+1 each). Tap again to undo. Then press “Next round”.',trick:'Tap everyone who grabbed (−1 each), then press “Done”.',count:'Wait for the word…'};
 const drawPlayers=()=>{const top=Math.max(0,...names.map(n=>pts[n]||0));
   $('players').innerHTML=names.map((n,i)=>`<div class="pw"><button class="pl${top>0&&(pts[n]||0)===top?' lead1':''}" data-i="${i}" aria-pressed="${hit.indexOf(n)>=0}" title="Tap for +1"><span>${esc(n)}</span><b>${pts[n]||0}</b></button><button class="mn" data-m="${i}" aria-label="Minus 1 for ${esc(n)}">−</button></div>`).join('');
   $('vsLine').textContent=LINE[phase];$('grabRound').textContent='Round '+round};
@@ -245,8 +245,11 @@ $('players').onclick=e=>{const m=e.target.closest('.mn');
   if(m){const n=names[+m.dataset.m];pts[n]=Math.max(0,(pts[n]||0)-1);if(phase==='trick'&&hit.indexOf(n)<0)hit.push(n);saveScores();drawPlayers();return}
   const b=e.target.closest('.pl');if(!b)return;const n=names[+b.dataset.i];
   if(phase==='trick'){if(hit.indexOf(n)<0){hit.push(n);pts[n]=Math.max(0,(pts[n]||0)-1);saveScores();drawPlayers()}return}
-  pts[n]=(pts[n]||0)+1;say('Point for '+n+'!');
-  if(phase==='award'){setCard('Point!','🎉',n+' +1','Put the object back. Hands on your head!','');endRound()}else{saveScores();drawPlayers()}};
+  if(phase==='award'){const k=hit.indexOf(n);
+    if(k>=0){hit.splice(k,1);pts[n]=Math.max(0,(pts[n]||0)-1)}else{hit.push(n);pts[n]=(pts[n]||0)+1;say('Point for '+n+'!')}
+    if(hit.length)setCard('Point!','🎉',hit.join(', ')+' +1','Anyone else? Tap their name. Then press “Next round”.','');
+    saveScores();drawPlayers();return}
+  pts[n]=(pts[n]||0)+1;say('Point for '+n+'!');saveScores();drawPlayers()};
 $('startGrab').onclick=()=>{if(phase==='count')return;if(!grab.length){setCard('Oops!','📝','Add objects in Edit words','','');return}
   hit=[];phase='count';clearTimeout(timer);$('winRow').classList.remove('on');$('reveal').hidden=true;$('startGrab').disabled=true;drawPlayers();
   setCard('Hands on your head!','🙌','Listen…','Everyone, wait for the word!','');say('Hands on your head!');
@@ -259,10 +262,11 @@ const go=()=>{$('startGrab').disabled=false;
   if($('listen').checked){setCard('GRAB!','👂','Listen!','Grab what you hear.','');$('reveal').hidden=false}
   else setCard('GRAB!',current.e||'⭐',art(current.w)+current.w+'!','Hold it up and say: “This is '+art(current.w)+current.w+'.”','');
   say('Grab '+art(current.w)+current.w+'!');
-  $('winRow').innerHTML='<button id="noPt">No point</button>';$('winRow').classList.add('on');drawPlayers()};
+  $('winRow').innerHTML='<button class="go" id="nextR">Next round</button>';$('winRow').classList.add('on');drawPlayers()};
 $('winRow').onclick=e=>{const b=e.target.closest('button');if(!b)return;
   if(b.id==='doneBtn')setCard(hit.length?'Oops!':'Great freezing!',hit.length?'😮':'🧊',hit.length?hit.join(', ')+' −1':'Nobody grabbed!','Hands on your head for the next round!','');
-  else setCard('No point','🤝','Try again!','Hands on your head for the next round!','');
+  else if(!hit.length)setCard('No point','🤝','Try again!','Hands on your head for the next round!','');
+  else setCard('Well done!','🎉',hit.join(', ')+' +1','Put the objects back. Hands on your head!','');
   endRound()};
 $('reveal').onclick=()=>{if(!current)return;setCard('It was…',current.e||'⭐',art(current.w)+current.w+'!','Say: “This is '+art(current.w)+current.w+'.”','');$('reveal').hidden=true};
 $('sayGrab').onclick=()=>{if(current)say('Grab '+art(current.w)+current.w+'!')};
