@@ -13,7 +13,8 @@
    PICTURE: the giant card itself (emoji + words), filling the stage
    COLOUR and TYPE: sunny yellow ground, navy ink, teal support, coral accent; Baloo 2
    LAYOUT: slim top bar with mode tabs, huge centred card, big buttons under it */
-:root{color-scheme:light dark;--bg:light-dark(#ffd23f,#14203a);--ink:light-dark(#1b2a4a,#fff4d6);--card:light-dark(#fffaf0,#1f2f52);--teal:light-dark(#137a7a,#4fd1c5);--coral:light-dark(#e0484e,#ff7a7f);--soft:light-dark(#fff0b8,#22355c);--line:light-dark(#1b2a4a,#0b1426)}
+:root{--bg:#ffd23f;--ink:#1b2a4a;--card:#fffaf0;--teal:#137a7a;--coral:#e0484e;--soft:#fff0b8;--line:#1b2a4a}
+@supports (color:light-dark(#000,#fff)){:root{color-scheme:light dark;--bg:light-dark(#ffd23f,#14203a);--ink:light-dark(#1b2a4a,#fff4d6);--card:light-dark(#fffaf0,#1f2f52);--teal:light-dark(#137a7a,#4fd1c5);--coral:light-dark(#e0484e,#ff7a7f);--soft:light-dark(#fff0b8,#22355c);--line:light-dark(#1b2a4a,#0b1426)}}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.4 'Baloo 2',system-ui,sans-serif;overflow-x:clip;min-height:100vh}
@@ -81,6 +82,8 @@ label.tog input{width:26px;height:26px}
 
 <style>
 .players{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-bottom:16px}
+.pw{display:flex;gap:6px}.pw .pl{flex:1}
+.mn{min-height:56px;min-width:48px;padding:0 10px;font-size:26px;border-radius:18px;box-shadow:0 4px 0 var(--line)}
 .pl{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:56px;padding:6px 14px;border-radius:18px;font-size:clamp(18px,1.8vw,24px)}
 .pl b{font-size:1.4em;line-height:1;color:var(--teal)}
 .pl[aria-pressed=true]{background:var(--teal);color:#fff}.pl[aria-pressed=true] b{color:#fff}
@@ -231,16 +234,19 @@ let pts={},round=1,timer=null,current=null,last=-1,phase='idle',hit=[];
 try{const sv=JSON.parse(store.get('sug-scores')||'null');if(sv){pts=sv.pts||{};round=sv.round||1}}catch(e){}
 const saveScores=()=>store.set('sug-scores',JSON.stringify({pts,round}));
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const LINE={idle:'Everyone plays! Hands on your head, then press “Start round”.',award:'Who grabbed it first? Tap their name for +1.',trick:'Tap everyone who grabbed (−1 each), then press “Done”.',count:'Wait for the word…'};
+const LINE={idle:'Tap a name for +1, or − to take a point away. Then press “Start round”.',award:'Who grabbed it first? Tap their name for +1.',trick:'Tap everyone who grabbed (−1 each), then press “Done”.',count:'Wait for the word…'};
 const drawPlayers=()=>{const top=Math.max(0,...names.map(n=>pts[n]||0));
-  $('players').innerHTML=names.map((n,i)=>`<button class="pl${top>0&&(pts[n]||0)===top?' lead1':''}" data-i="${i}" aria-pressed="${hit.includes(n)}"><span>${esc(n)}</span><b>${pts[n]||0}</b></button>`).join('');
+  $('players').innerHTML=names.map((n,i)=>`<div class="pw"><button class="pl${top>0&&(pts[n]||0)===top?' lead1':''}" data-i="${i}" aria-pressed="${hit.indexOf(n)>=0}" title="Tap for +1"><span>${esc(n)}</span><b>${pts[n]||0}</b></button><button class="mn" data-m="${i}" aria-label="Minus 1 for ${esc(n)}">−</button></div>`).join('');
   $('vsLine').textContent=LINE[phase];$('grabRound').textContent='Round '+round};
 const setCard=(lead,emoji,text,hint,cls)=>{const c=$('grabCard');c.className='stage'+(cls&&cls!=='num'?' '+cls:'');$('grabLead').textContent=lead;$('grabEmoji').textContent=emoji;$('grabEmoji').className=cls==='num'?'num':'big';$('grabText').textContent=text;$('grabHint').textContent=hint;pop(c)};
 const art=w=>/^[aeiou]/i.test(w)?'an ':'a ';
 const endRound=()=>{phase='idle';hit=[];round++;$('winRow').classList.remove('on');$('reveal').hidden=true;saveScores();drawPlayers()};
-$('players').onclick=e=>{const b=e.target.closest('.pl');if(!b)return;const n=names[+b.dataset.i];
-  if(phase==='award'){pts[n]=(pts[n]||0)+1;setCard('Point!','🎉',n+' +1','Put the object back. Hands on your head!','');say('Point for '+n+'!');endRound()}
-  else if(phase==='trick'&&!hit.includes(n)){hit.push(n);pts[n]=Math.max(0,(pts[n]||0)-1);drawPlayers()}};
+$('players').onclick=e=>{const m=e.target.closest('.mn');
+  if(m){const n=names[+m.dataset.m];pts[n]=Math.max(0,(pts[n]||0)-1);if(phase==='trick'&&hit.indexOf(n)<0)hit.push(n);saveScores();drawPlayers();return}
+  const b=e.target.closest('.pl');if(!b)return;const n=names[+b.dataset.i];
+  if(phase==='trick'){if(hit.indexOf(n)<0){hit.push(n);pts[n]=Math.max(0,(pts[n]||0)-1);saveScores();drawPlayers()}return}
+  pts[n]=(pts[n]||0)+1;say('Point for '+n+'!');
+  if(phase==='award'){setCard('Point!','🎉',n+' +1','Put the object back. Hands on your head!','');endRound()}else{saveScores();drawPlayers()}};
 $('startGrab').onclick=()=>{if(phase==='count')return;if(!grab.length){setCard('Oops!','📝','Add objects in Edit words','','');return}
   hit=[];phase='count';clearTimeout(timer);$('winRow').classList.remove('on');$('reveal').hidden=true;$('startGrab').disabled=true;drawPlayers();
   setCard('Hands on your head!','🙌','Listen…','Everyone, wait for the word!','');say('Hands on your head!');
@@ -274,7 +280,7 @@ $('dlg').onclick=e=>{if(e.target.id==='dlg')$('dlg').hidden=true};
 document.addEventListener('keydown',e=>{if(!$('dlg').hidden){if(e.key==='Escape')$('dlg').hidden=true;return}if(/INPUT|TEXTAREA/.test(document.activeElement.tagName))return;
   if(!$('standView').hidden){if(e.key==='ArrowRight'||e.key===' '){e.preventDefault();$('nextBtn').click()}if(e.key==='ArrowLeft')$('prevBtn').click()}
   else if(e.key===' '||e.key==='Enter'){e.preventDefault();$('startGrab').click()}});
-$('fullBtn').onclick=()=>{try{const d=document.documentElement;(document.fullscreenElement?document.exitFullscreen():(d.requestFullscreen||d.webkitRequestFullscreen).call(d)).catch?.(()=>{})}catch(e){}};
+$('fullBtn').onclick=()=>{try{const d=document.documentElement;(document.fullscreenElement?document.exitFullscreen():(d.requestFullscreen||d.webkitRequestFullscreen).call(d))}catch(e){}};
 }
 </script>
 </body>
